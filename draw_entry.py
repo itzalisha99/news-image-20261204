@@ -1,356 +1,433 @@
 #!/usr/bin/env python3
-"""Paint entry.png for the make.fun news-image-20261204 bounty.
+"""Paint entry.png for news-image-20261204 v2: 50 verified Dec 4 stories.
 
-Original art drawn with PIL by the build agent in-session.
-10 verified stories, all from Friday 4 December 2026.
-Layout: masthead, UTC timeline, 6 featured cards with small drawings,
-world map with numbered dots, ALSO TODAY list, DATE CHECK box.
+Original art drawn in code with PIL. No photos, no copied images.
+Layout (1024x1024): masthead, 6 featured cards, UTC timeline, world map
+with 50 numbered dots, a 44-story list, and a DATE CHECK box.
 """
+import os
+
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1024, 1024
-BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "entry.png")
 
-
-def font(path, size):
-    return ImageFont.truetype(path, size)
-
-
-# ---------- palette ----------
 PAPER = (247, 243, 234)
-NAVY = (20, 33, 61)
-NAVY2 = (27, 45, 84)
-GOLD = (212, 175, 55)
-INK = (24, 24, 24)
-GREY = (90, 90, 90)
+INK = (26, 26, 26)
+MUTED = (90, 90, 82)
+NAVY = (11, 31, 58)
 CARD = (255, 255, 255)
-CARD_EDGE = (205, 198, 182)
-TIMELINE_BG = (226, 232, 240)
-OCEAN = (214, 230, 242)
-LAND = (168, 190, 158)
-MAP_EDGE = (120, 145, 120)
-DATE_BG = (255, 243, 224)
-DATE_EDGE = (214, 150, 60)
+LINE = (200, 192, 175)
+OCEAN = (214, 230, 240)
+LAND = (196, 208, 186)
+LAND_EDGE = (140, 156, 130)
+RED = (185, 28, 28)
+DATE_BG = (253, 240, 240)
 
-# region colours
-EU = (52, 110, 190)      # Europe - blue
-ME = (214, 110, 40)      # Middle East - orange
-NA = (46, 140, 90)       # North America - green
-SA = (128, 84, 170)      # South Asia - purple
+REGION_COLORS = {
+    "Europe": (37, 99, 235),
+    "North America": (220, 38, 38),
+    "Middle East": (217, 119, 6),
+    "South Asia": (5, 150, 105),
+    "East Asia & Pacific": (124, 58, 237),
+    "Africa": (234, 88, 12),
+    "South America": (8, 145, 178),
+}
 
-img = Image.new("RGB", (W, H), PAPER)
-d = ImageDraw.Draw(img)
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def font(size, bold=False):
+    return ImageFont.truetype(FONTB if bold else FONT, size)
 
 
 def wrap(text, fnt, max_w):
+    """Greedy word wrap to a pixel width; returns a list of lines."""
     words = text.split()
     lines, cur = [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
-        if fnt.getlength(t) <= max_w:
-            cur = t
+    for word in words:
+        trial = (cur + " " + word).strip()
+        if fnt.getlength(trial) <= max_w or not cur:
+            cur = trial
         else:
-            if cur:
-                lines.append(cur)
-            cur = w
+            lines.append(cur)
+            cur = word
     if cur:
         lines.append(cur)
     return lines
 
 
-def text(x, y, s, fnt, fill=INK, anchor="la"):
-    d.text((x, y), s, font=fnt, fill=fill, anchor=anchor)
+# --- RBI outcome: the announcement was made 10:00 IST (04:30 UTC), but the
+# rate decision itself was not yet indexed by any source at build time, so
+# the card states only verified facts and NO rate. Do not guess 25 vs 50 bps.
+RBI_HEADLINE = "RBI announces its decision"
+RBI_DETAIL = ("Governor Malhotra delivers the rate statement at 10:00 IST; "
+              "inflation hit 6.09% in October, above the 6% limit.")
 
-
-# ================= MASTHEAD =================
-d.rectangle([0, 0, W, 108], fill=NAVY)
-d.rectangle([0, 108, W, 112], fill=GOLD)
-text(512, 10, "THE WORLD IN ONE DAY", font(BOLD, 15), fill=GOLD, anchor="ma")
-text(512, 30, "FRIDAY 4 DECEMBER 2026", font(BOLD, 44), fill=(255, 255, 255), anchor="ma")
-text(512, 82, "10 STORIES  ·  4 REGIONS  ·  EVERY ONE FROM THIS FRIDAY",
-     font(BOLD, 16), fill=GOLD, anchor="ma")
-
-# ================= TIMELINE =================
-d.rectangle([0, 112, W, 162], fill=TIMELINE_BG)
-text(14, 118, "THE DAY IN UTC", font(BOLD, 13), fill=NAVY)
-timeline = [
-    ("02:30", "Ladakh polls"),
-    ("04:30", "RBI decision"),
-    ("~08:00", "Kyiv mourns"),
-    ("13:30", "US jobs data"),
-    ("14:00", "Chess Game 9"),
-    ("~19:45", "Bologna-Roma"),
-]
-tx = 14
-for t, label in timeline:
-    text(tx, 138, t, font(BOLD, 13), fill=NAVY)
-    text(tx, 138, "", font(REG, 12))
-    lw = font(BOLD, 13).getlength(t)
-    d.text((tx + lw + 5, 139), label, font=font(REG, 12), fill=INK)
-    tx += int(lw) + 5 + int(font(REG, 12).getlength(label)) + 16
-
-# ================= FEATURED CARDS =================
-stories = [
-    # num, region colour, headline, body, source, draw key
-    (1, EU, "KYIV MOURNS ITS DEAD",
-     "Kyiv marks a Day of Mourning for 13 people killed in Russian strikes on Dec 2-3. Flags at half-mast; entertainment banned.",
-     "Kyiv Independent", "kyiv"),
-    (2, ME, "GAZA STORM FLOODS TENTS",
-     "Winter rain floods 22,500 tents on a second day. Nasser Hospital wards shut by floodwater; families sleep soaked.",
-     "Arab News", "gaza"),
-    (3, NA, "HASAN: COURT DECIDES",
-     "US Supreme Court weighs a last appeal. Firing-squad execution set for Sat Dec 5, 1pm CT - first US military execution since 1961.",
-     "USA Today", "court"),
-    (4, EU, "CHESS: GAME 9 TODAY",
-     "Sindarov leads champion Gukesh 5-3 in Geneva. Game 9 starts 15:00 CET; Gukesh must win to keep his title alive.",
-     "Chess.com", "chess"),
-    (5, SA, "LADAKH VOTES TODAY",
-     "First polls for all 8 hill councils: 95 seats, 266 candidates, paper ballots. Counting on Dec 6.",
-     "PTI", "vote"),
-    (6, SA, "RBI DECIDES TODAY",
-     "India's central bank announces its rate decision at 10:00 IST. Markets braced for a hike after three days of falls.",
-     "Business Standard", "bank"),
+FEATURED = [
+    {"n": 1, "region": "Europe",
+     "headline": "Kyiv hit again: fresh Russian strikes kill 8",
+     "detail": ("Missiles strike the capital on Friday morning; the city also "
+                "mourns 13 killed in strikes on Dec 2-3."),
+     "source": "Moneycontrol", "lon": 30.5, "lat": 50.4, "off": (-8, -4)},
+    {"n": 2, "region": "Middle East",
+     "headline": "Gaza storm floods 22,500 tents",
+     "detail": ("Winter rain swamps camps for a second day; Nasser Hospital "
+                "wards shut by floodwater."),
+     "source": "Arab News", "lon": 34.5, "lat": 31.5, "off": (-8, -6)},
+    {"n": 3, "region": "South Asia",
+     "headline": RBI_HEADLINE,
+     "detail": RBI_DETAIL,
+     "source": "Business Standard", "lon": 77.2, "lat": 28.6, "off": (-6, 4)},
+    {"n": 4, "region": "North America",
+     "headline": "Bitcoin near two-year low",
+     "detail": ("Hovers near $53,200, a two-year low, after Thursday's ~12% "
+                "plunge on a post-quantum alarm."),
+     "source": "Bloomberg", "lon": -74.0, "lat": 40.7, "off": (-8, -8)},
+    {"n": 5, "region": "North America",
+     "headline": "Carney drops Canada's 2030 climate target",
+     "detail": ("Target scrapped as Bill C-39 passes the House; Ottawa shifts "
+                "to a new climate plan."),
+     "source": "BBC", "lon": -75.7, "lat": 45.4, "off": (0, 0)},
+    {"n": 6, "region": "Europe",
+     "headline": "Chess Game 9: Sindarov leads Gukesh 5-3",
+     "detail": ("World title match in Geneva; Game 9 starts 15:00 CET after "
+                "the Game 8 draw."),
+     "source": "Chess.com", "lon": 6.1, "lat": 46.2, "off": (-8, -4)},
 ]
 
-CARD_W, CARD_H = 498, 128
-GX, GY = 12, 170
-GAP = 8
-
-
-def num_badge(x, y, n, color):
-    d.ellipse([x, y, x + 26, y + 26], fill=color)
-    d.text((x + 13, y + 13), str(n), font=font(BOLD, 15),
-           fill=(255, 255, 255), anchor="mm")
-
-
-def draw_kyiv(x, y, s=1.0):
-    # flag pole, blue-yellow flag at half-mast, candle
-    d.line([x + 18, y + 8, x + 18, y + 92], fill=(60, 60, 60), width=4)
-    d.polygon([(x + 18, y + 14), (x + 66, y + 14), (x + 66, y + 34), (x + 18, y + 34)],
-              fill=(0, 91, 187))
-    d.polygon([(x + 18, y + 34), (x + 66, y + 34), (x + 66, y + 54), (x + 18, y + 54)],
-              fill=(255, 213, 0))
-    d.rectangle([x + 76, y + 66, x + 84, y + 92], fill=(230, 230, 220))
-    d.ellipse([x + 77, y + 56, x + 83, y + 68], fill=(255, 170, 0))
-
-
-def draw_gaza(x, y, s=1.0):
-    # tent + rain + puddle
-    d.polygon([(x + 8, y + 88), (x + 48, y + 30), (x + 88, y + 88)], fill=(200, 150, 90))
-    d.polygon([(x + 8, y + 88), (x + 48, y + 30), (x + 48, y + 88)], fill=(170, 120, 70))
-    d.polygon([(x + 40, y + 88), (x + 48, y + 66), (x + 56, y + 88)], fill=(60, 45, 35))
-    for rx in (x + 14, x + 34, x + 62, x + 82):
-        d.line([rx, y + 6, rx - 5, y + 22], fill=(80, 140, 200), width=3)
-    d.ellipse([x + 2, y + 86, x + 94, y + 96], fill=(120, 170, 220))
-
-
-def draw_court(x, y, s=1.0):
-    # scales of justice
-    d.line([x + 48, y + 12, x + 48, y + 84], fill=(90, 70, 40), width=5)
-    d.line([x + 14, y + 22, x + 82, y + 22], fill=(90, 70, 40), width=4)
-    d.line([x + 14, y + 22, x + 14, y + 40], fill=(90, 70, 40), width=3)
-    d.line([x + 82, y + 22, x + 82, y + 40], fill=(90, 70, 40), width=3)
-    d.polygon([(x + 2, y + 40), (x + 26, y + 40), (x + 14, y + 52)], fill=(212, 175, 55))
-    d.polygon([(x + 70, y + 40), (x + 94, y + 40), (x + 82, y + 52)], fill=(212, 175, 55))
-    d.rectangle([x + 34, y + 84, x + 62, y + 92], fill=(90, 70, 40))
-
-
-def draw_chess(x, y, s=1.0):
-    # 4x4 board + king
-    for r in range(4):
-        for c in range(4):
-            col = (240, 235, 220) if (r + c) % 2 == 0 else (70, 70, 70)
-            d.rectangle([x + 8 + c * 20, y + 8 + r * 20,
-                         x + 28 + c * 20, y + 28 + r * 20], fill=col)
-    d.ellipse([x + 58, y + 52, x + 88, y + 82], fill=(255, 255, 255),
-              outline=(40, 40, 40), width=3)
-    d.line([x + 73, y + 38, x + 73, y + 54], fill=(40, 40, 40), width=4)
-    d.line([x + 65, y + 46, x + 81, y + 46], fill=(40, 40, 40), width=4)
-
-
-def draw_vote(x, y, s=1.0):
-    # mountain + ballot box
-    d.polygon([(x + 4, y + 88), (x + 34, y + 30), (x + 64, y + 88)], fill=(90, 120, 160))
-    d.polygon([(x + 24, y + 48), (x + 34, y + 30), (x + 44, y + 48), (x + 38, y + 44),
-               (x + 30, y + 44)], fill=(255, 255, 255))
-    d.rectangle([x + 56, y + 56, x + 92, y + 92], fill=(180, 60, 50))
-    d.rectangle([x + 66, y + 56, x + 82, y + 62], fill=(247, 243, 234))
-    d.rectangle([x + 60, y + 40, x + 88, y + 56], fill=(255, 255, 255),
-                outline=(40, 40, 40), width=2)
-    d.text((x + 74, y + 48), "✓", font=font(BOLD, 12), fill=(46, 140, 90), anchor="mm")
-
-
-def draw_bank(x, y, s=1.0):
-    # bank building with columns
-    d.polygon([(x + 8, y + 34), (x + 48, y + 10), (x + 88, y + 34)], fill=(150, 120, 70))
-    for cx in (x + 18, x + 38, x + 58, x + 78):
-        d.rectangle([cx - 4, y + 38, cx + 4, y + 78], fill=(220, 215, 200),
-                    outline=(120, 100, 60), width=1)
-    d.rectangle([x + 8, y + 78, x + 88, y + 84], fill=(150, 120, 70))
-    d.rectangle([x + 4, y + 84, x + 92, y + 92], fill=(120, 95, 55))
-
-
-DRAW = {"kyiv": draw_kyiv, "gaza": draw_gaza, "court": draw_court,
-        "chess": draw_chess, "vote": draw_vote, "bank": draw_bank}
-
-for i, (n, color, head, body, src, key) in enumerate(stories):
-    cx = GX + (i % 2) * (CARD_W + GAP)
-    cy = GY + (i // 2) * (CARD_H + GAP)
-    d.rectangle([cx, cy, cx + CARD_W, cy + CARD_H], fill=CARD, outline=CARD_EDGE, width=2)
-    d.rectangle([cx, cy, cx + 6, cy + CARD_H], fill=color)
-    num_badge(cx + 16, cy + 12, n, color)
-    DRAW[key](cx + 12, cy + 22)
-    tx0 = cx + 118
-    hl = wrap(head, font(BOLD, 16), CARD_W - 130)
-    text(tx0, cy + 10, hl[0], font(BOLD, 16), fill=NAVY)
-    by = cy + 34
-    for ln in wrap(body, font(REG, 12), CARD_W - 130)[:3]:
-        text(tx0, by, ln, font(REG, 12))
-        by += 16
-    sw = font(BOLD, 11).getlength(src)
-    d.text((cx + CARD_W - 10 - sw, cy + CARD_H - 20), src,
-           font=font(BOLD, 11), fill=color)
-
-# ================= WORLD MAP =================
-MY0, MY1 = 566, 798
-d.rectangle([0, MY0, W, MY1], fill=(255, 255, 255), outline=CARD_EDGE, width=2)
-text(14, MY0 + 8, "WHERE IT HAPPENED  —  numbered dots match the stories",
-     font(BOLD, 14), fill=NAVY)
-# legend
-legend = [("Europe", EU), ("Middle East", ME), ("N. America", NA), ("S. Asia", SA)]
-lx = 620
-for name, col in legend:
-    d.ellipse([lx, MY0 + 10, lx + 12, MY0 + 22], fill=col)
-    d.text((lx + 16, MY0 + 9), name, font=font(REG, 12), fill=INK)
-    lx += 16 + int(font(REG, 12).getlength(name)) + 18
-
-MAP_X0, MAP_X1 = 30, 994
-MAP_Y0, MAP_Y1 = MY0 + 34, MY1 - 8
-
-
-def ll2xy(lon, lat):
-    x = MAP_X0 + (lon + 170) / 360.0 * (MAP_X1 - MAP_X0)
-    y = MAP_Y0 + (78 - lat) / 138.0 * (MAP_Y1 - MAP_Y0)
-    return (x, y)
-
-
-def poly(points, fill=LAND):
-    d.polygon([ll2xy(lo, la) for lo, la in points], fill=fill, outline=MAP_EDGE)
-
-
-# North America
-poly([(-168, 66), (-140, 70), (-125, 71), (-110, 72), (-95, 80), (-85, 79),
-      (-78, 72), (-70, 68), (-65, 60), (-56, 52), (-60, 46), (-68, 44),
-      (-74, 39), (-76, 34), (-81, 31), (-81, 26), (-85, 29), (-89, 21),
-      (-95, 18), (-97, 16), (-92, 14), (-86, 12), (-82, 9), (-79, 9),
-      (-83, 14), (-90, 14), (-96, 16), (-104, 20), (-109, 23), (-114, 28),
-      (-118, 33), (-124, 40), (-124, 48), (-130, 55), (-140, 60), (-152, 58),
-      (-162, 58), (-168, 66)])
-# South America
-poly([(-79, 9), (-77, 4), (-80, -3), (-81, -6), (-77, -12), (-70, -18),
-      (-70, -24), (-70, -32), (-72, -38), (-73, -45), (-69, -52), (-65, -55),
-      (-67, -52), (-65, -45), (-61, -39), (-57, -34), (-51, -31), (-47, -27),
-      (-41, -22), (-39, -16), (-35, -8), (-35, -5), (-41, -3), (-44, -2),
-      (-50, 0), (-53, 5), (-58, 8), (-62, 10), (-68, 11), (-72, 12), (-76, 10),
-      (-79, 9)])
-# Africa
-poly([(-17, 15), (-17, 21), (-15, 27), (-10, 31), (-6, 35), (0, 36), (10, 37),
-      (11, 34), (16, 32), (20, 32), (26, 32), (30, 31), (32, 31), (34, 28),
-      (37, 22), (39, 18), (43, 12), (48, 11), (51, 12), (44, 4), (41, 0),
-      (40, -5), (40, -11), (38, -16), (35, -21), (32, -27), (28, -33),
-      (20, -35), (17, -32), (15, -27), (13, -21), (12, -15), (13, -10),
-      (9, -1), (9, 4), (-8, 4), (-13, 8), (-17, 12), (-17, 15)])
-# Eurasia
-poly([(-10, 36), (-9, 38), (-9, 43), (-2, 44), (-1, 46), (-4, 48), (-1, 50),
-      (2, 51), (5, 53), (8, 55), (8, 57), (10, 59), (5, 60), (5, 62),
-      (11, 64), (14, 66), (18, 69), (25, 71), (31, 70), (36, 68), (42, 68),
-      (48, 69), (54, 68), (60, 69), (66, 70), (72, 72), (78, 72), (84, 74),
-      (90, 75), (98, 76), (106, 77), (112, 74), (118, 73), (126, 72),
-      (134, 72), (142, 72), (150, 70), (158, 69), (164, 66), (170, 66),
-      (178, 65), (178, 62), (170, 60), (162, 60), (158, 52), (155, 59),
-      (150, 60), (142, 58), (141, 52), (140, 46), (135, 43), (130, 42),
-      (128, 38), (126, 35), (122, 31), (120, 27), (118, 25), (112, 21),
-      (109, 18), (106, 10), (104, 9), (101, 7), (99, 9), (97, 12), (95, 15),
-      (92, 16), (90, 22), (88, 22), (86, 20), (83, 18), (80, 15), (77, 8),
-      (76, 10), (74, 13), (73, 18), (72, 20), (70, 22), (67, 25), (62, 25),
-      (58, 26), (55, 27), (52, 28), (50, 29), (48, 30), (50, 26), (54, 24),
-      (57, 22), (59, 22), (58, 20), (55, 17), (52, 15), (49, 14), (44, 13),
-      (43, 12), (40, 15), (38, 18), (35, 20), (33, 25), (30, 29), (28, 30),
-      (25, 32), (20, 32), (16, 32), (11, 34), (10, 37), (5, 37), (0, 36),
-      (-5, 35), (-10, 36)])
-# Australia
-poly([(114, -22), (114, -30), (115, -35), (118, -35), (124, -33), (129, -32),
-      (132, -32), (135, -35), (138, -35), (140, -38), (145, -38), (150, -37),
-      (153, -32), (153, -27), (150, -23), (146, -19), (142, -11), (137, -12),
-      (135, -15), (132, -12), (130, -13), (126, -14), (122, -17), (118, -20),
-      (114, -22)])
-# Greenland
-poly([(-55, 60), (-45, 60), (-40, 64), (-32, 68), (-25, 70), (-20, 74),
-      (-25, 77), (-35, 80), (-50, 80), (-58, 76), (-60, 70), (-55, 60)])
-
-# ocean label
-d.text((MAP_X0 + 6, MAP_Y1 - 18), "ATLANTIC", font=font(BOLD, 10), fill=(110, 140, 170))
-d.text((MAP_X1 - 90, MAP_Y1 - 18), "PACIFIC", font=font(BOLD, 10), fill=(110, 140, 170))
-
-dots = [
-    (1, 30.5, 50.4, EU),    # Kyiv
-    (2, 34.5, 31.5, ME),    # Gaza
-    (3, -97.8, 31.1, NA),   # Fort Hood, Texas
-    (4, 4.5, 47.8, EU),    # Geneva (nudged west so it clears Bologna)
-    (5, 77.6, 34.2, SA),    # Leh, Ladakh
-    (6, 70.0, 23.0, SA),    # Mumbai (RBI) - spread west so the India dots clear each other
-    (7, 84.0, 17.0, SA),    # Chennai (IMD rain) - spread east
-    (8, 76.5, 9.0, SA),     # Bengaluru (Flipkart) - spread south
-    (9, -77.0, 38.9, NA),   # Washington DC
-    (10, 12.8, 43.2, EU),  # Bologna (nudged south-east to clear Geneva)
+# (number, region, headline, source, lon, lat, dx, dy)
+LIST = [
+    (7, "Europe", "Kyiv Day of Mourning for 13 killed Dec 2-3",
+     "Kyiv Independent", 30.5, 50.4, 8, 4),
+    (8, "Europe", "Prince Harry loses state-funded security battle",
+     "Japan Times", -0.1, 51.5, -8, -4),
+    (9, "Europe", "Polish defence chief: NATO lacks air defence",
+     "Japan Times", 21.0, 52.2, 0, 0),
+    (10, "Europe", "Russia expands rival satellite network vs Starlink",
+     "Japan Times", 37.6, 55.8, 0, 0),
+    (11, "Europe", "Bologna host Roma tonight in Serie A",
+     "Serie A", 11.3, 44.5, 0, 0),
+    (12, "Europe", "EU targets 11 members' parties in values dispute",
+     "Daily Telegraph NZ", 4.35, 50.85, 0, 0),
+    (13, "Europe", "Europe's envoys meet Rubio in Washington today",
+     "Axios", -77.0, 38.9, -14, -6),
+    (14, "Europe", "Record flu hospitalisations in England for time of year",
+     "The Guardian", -0.1, 51.5, 8, 4),
+    (15, "North America", "US jobs report due 13:30 UTC, +90K forecast",
+     "Reuters", -77.0, 38.9, 0, -10),
+    (16, "North America", "Trump issued 63 pardons and commutations",
+     "Al Jazeera", -77.0, 38.9, 14, -6),
+    (17, "North America", "Warren: Huang lied to Congress, should be prosecuted",
+     "TechCrunch", -77.0, 38.9, -8, 8),
+    (18, "North America", "DOJ immigration chiefs quit after judge's pressure claim",
+     "Sunday Guardian", -77.0, 38.9, 8, 8),
+    (19, "North America", "NJ port blocks Russian fuel tankers, governor slams deal",
+     "Sunday Guardian", -74.2, 40.5, 8, 6),
+    (20, "North America", "260+ animals die in California ranch floods",
+     "The Guardian", -121.0, 37.0, 0, 0),
+    (21, "North America", "Hasan execution: court decision awaited; firing squad Sat 1pm CT",
+     "SCOTUSblog", -94.9, 39.35, 0, 0),
+    (22, "North America", "College football: five conference title games tonight",
+     "EssentiallySports", -96.8, 32.8, 0, 0),
+    (23, "Middle East", "Eisenkot nears new Israel government after defections",
+     "Japan Times", 35.2, 31.8, 8, 6),
+    (24, "Middle East", "Saudi vows firm response to Houthi attacks",
+     "Times of India", 46.7, 24.7, 0, 0),
+    (25, "Middle East", "Pakistan PM Sharif visits Iran for ECO summit",
+     "Reuters", 51.4, 35.7, 0, 0),
+    (26, "Middle East", "Hormuz standoff: Iran vows to break US naval blockade",
+     "Reuters", 56.3, 26.6, 0, 0),
+    (27, "Middle East", "Oil steadies near $84/$93 as US-Iran tensions rise",
+     "Moneycontrol", 55.3, 25.2, 0, 0),
+    (28, "South Asia", "Ladakh votes in first hill-council polls: 95 seats, 266 candidates",
+     "PTI", 77.6, 34.2, 6, -4),
+    (29, "South Asia", "India weather: rain Tamil Nadu, snow J&K/Ladakh, fog Delhi",
+     "Economic Times", 80.3, 13.1, 6, -4),
+    (30, "South Asia", "Flipkart CEO's last day; Bhagat takes over Feb 2027",
+     "Walmart", 77.6, 13.0, -6, 4),
+    (31, "South Asia", "Awami League's 13-day protest plan begins in Dhaka",
+     "WIO News", 90.4, 23.8, -8, -4),
+    (32, "South Asia", "UN tells staff in Bangladesh to limit movements",
+     "The Business Standard", 90.4, 23.8, 8, 4),
+    (33, "South Asia", "Indian benchmarks muted ahead of RBI decision",
+     "Moneycontrol", 72.9, 19.1, 0, 0),
+    (34, "East Asia & Pacific", "Japan's crown prince to attend Thai queen mother's funeral",
+     "Japan Times", 139.7, 35.7, -12, -4),
+    (35, "East Asia & Pacific", "Fukui eyed for Japan-South Korea summit",
+     "Japan Times", 136.2, 36.1, 0, 0),
+    (36, "East Asia & Pacific", "Japanese households snap up govt bonds as yields rise",
+     "Japan Times", 139.7, 35.7, 10, -6),
+    (37, "East Asia & Pacific", "Bessent, Katayama discuss markets after yen slide",
+     "Japan Times", 139.7, 35.7, 0, 8),
+    (38, "East Asia & Pacific", "Asian stocks rise; Kospi +2.6% enters bull market",
+     "Bloomberg", 127.0, 37.5, 0, 0),
+    (39, "East Asia & Pacific", "Woolworths misled shoppers with fake discounts, court rules",
+     "BBC", 151.2, -33.9, 0, 0),
+    (40, "East Asia & Pacific", "Five-nation Sama-Sama naval drill wraps up in Subic Bay",
+     "updatefoxnews", 120.2, 13.8, 0, 0),
+    (41, "Africa", "Google Innovation Centre opens in Soweto",
+     "PANA", 28.0, -26.2, 0, 0),
+    (42, "Africa", "South Africa host Bangladesh in ODI today",
+     "Sportradar", 18.4, -33.9, 0, 0),
+    (43, "Africa", "Ghana: can it turn raw commodities into industrial wealth?",
+     "Al Jazeera", -0.2, 5.6, 0, 0),
+    (44, "Africa", "Delhi Royals win Super 90 opener in Nairobi",
+     "Daily Kiran", 36.8, -1.3, -10, -4),
+    (45, "Africa", "COMESA's regional AI rules workshop wraps up in Nairobi",
+     "Youm7", 36.8, -1.3, 10, -6),
+    (46, "Africa", "Billionaires' wealth surges 25% to record high",
+     "Citizen Digital", 36.8, -1.3, 0, 8),
+    (47, "South America", "Brazil battery capacity auctions in $10bn December programme",
+     "BNamericas", -47.9, -15.8, -10, -4),
+    (48, "South America", "Brazil's Supreme Court opens Dosimetry Law trial, Dec 4-15",
+     "O Globo", -47.9, -15.8, 10, -6),
+    (49, "South America", "Rio prosecutors arrest 12 in milicia raid",
+     "Brazil Issue", -43.2, -22.9, 0, 0),
+    (50, "South America", "Lula begins talks with Centrao leaders on cabinet posts",
+     "Brazil Issue", -47.9, -15.8, 0, 8),
 ]
-for n, lon, lat, col in dots:
-    x, y = ll2xy(lon, lat)
-    d.ellipse([x - 11, y - 11, x + 11, y + 11], fill=col, outline=(255, 255, 255), width=2)
-    d.text((x, y), str(n), font=font(BOLD, 11), fill=(255, 255, 255), anchor="mm")
 
-# ================= ALSO TODAY =================
-AY0 = 806
-text(14, AY0, "ALSO TODAY", font(BOLD, 14), fill=NAVY)
-also = [
-    (7, SA, "INDIA WEATHER — IMD: heavy rain in Tamil Nadu, snow in J&K and Ladakh, fog over Delhi.",
-     "Economic Times"),
-    (8, SA, "FLIPKART — Krishnamurthy's last day as CEO; Bhagat takes over in Feb 2027.",
-     "Walmart"),
-    (9, NA, "US JOBS REPORT — November payrolls due today, 08:30 ET; a key test for the Fed.",
-     "Business Standard"),
-    (10, EU, "BOLOGNA v ROMA — Bologna host Roma tonight in Serie A as the title race tightens.",
-     "Serie A"),
+TIMELINE = [
+    ("00:01", "Billionaires' wealth hits record high"),
+    ("01:41", "Carney drops Canada's 2030 target"),
+    ("02:14", "Fresh Russian strikes kill 8 in Kyiv"),
+    ("04:30", "RBI announces its decision"),
+    ("~06:00", "Gaza storm floods 22,500 tents, day two"),
+    ("13:30", "US jobs report lands"),
+    ("14:00", "Chess Game 9 begins"),
+    ("19:45", "Bologna v Roma kick off"),
 ]
-ay = AY0 + 22
-for n, col, line, src in also:
-    num_badge(14, ay, n, col)
-    d.text((46, ay + 3), line, font=font(REG, 13), fill=INK)
-    sw = font(BOLD, 11).getlength(src)
-    d.text((1010 - sw, ay + 5), src, font=font(BOLD, 11), fill=col)
-    ay += 20
 
-# ================= DATE CHECK =================
-DY0 = 906
-d.rectangle([12, DY0, 1012, 1008], fill=DATE_BG, outline=DATE_EDGE, width=2)
-text(24, DY0 + 6, "DATE CHECK — what we deliberately LEFT OUT (all real news, wrong day)",
-     font(BOLD, 13), fill=(140, 70, 10))
-checks = [
-    "Kyiv mall strike, 4-5 killed  ·  Turkey 5.5 quake in Corum  ·  UN $2.8bn Horn of Africa appeal  ·  all Dec 3",
-    "Nobel chief Frydnes denied a 2nd term  ·  Vatican abuse report  ·  Assad aide charged in France  ·  all Dec 3",
-    "Rajya Sabha passes women's-reservation bills  ·  CAT answer key out  ·  Gagan Narang IOA chief  ·  all Dec 3",
-    "Nvidia's Huang grilled by US Senate  ·  WBBL: Perth beat Brisbane in a Super Over  ·  all Dec 3",
-    "Epstein Files Act II passes US Senate  ·  UN Palestine vote 151-8  ·  all Dec 1-2, not today",
+DATE_CHECK = [
+    "Zuniga jailed 15 years in Bolivia - Dec 3 (BBC)",
+    "WMO: El Nino to persist into 2027 - Dec 3 (Reuters)",
+    "Kyiv mall strike, 4-5 killed - Dec 3",
+    "Turkey 5.5 Corum quake - Dec 3",
+    "Epstein Files Act II passes US Senate - Dec 2",
+    "Trump signs Affordability and Jobs Act - Dec 3",
 ]
-cy = DY0 + 28
-for ln in checks:
-    d.text((24, cy), "✕  " + ln, font=font(REG, 12), fill=(90, 50, 10))
-    cy += 14
 
-# ================= FOOTER =================
-text(512, 1012, "All 10 stories verified from live sources on 4 Dec 2026  ·  Drawn by hand, no photos  ·  make.fun bounty",
-     font(REG, 10), fill=GREY, anchor="ma")
+# Rough continent outlines (lon, lat), drawn equirectangular.
+CONTINENTS = [
+    [(-168, 66), (-140, 70), (-125, 72), (-110, 73), (-95, 80), (-85, 70),
+     (-75, 62), (-65, 60), (-55, 52), (-60, 47), (-70, 44), (-75, 35),
+     (-80, 25), (-85, 20), (-90, 15), (-95, 16), (-100, 20), (-105, 23),
+     (-110, 28), (-115, 32), (-120, 35), (-125, 40), (-125, 49),
+     (-135, 58), (-150, 60), (-165, 60)],
+    [(-80, 10), (-75, 5), (-70, 0), (-60, -5), (-50, -5), (-40, -10),
+     (-35, -15), (-40, -25), (-48, -30), (-55, -35), (-60, -40),
+     (-65, -45), (-70, -52), (-73, -50), (-73, -40), (-72, -30),
+     (-70, -20), (-75, -15), (-80, -5)],
+    [(-10, 36), (-5, 40), (-2, 44), (0, 46), (5, 50), (8, 55), (10, 58),
+     (15, 60), (20, 65), (25, 70), (30, 70), (35, 68), (40, 65),
+     (35, 60), (30, 55), (25, 50), (20, 45), (15, 40), (10, 38),
+     (5, 36), (0, 36), (-5, 36)],
+    [(-10, 35), (0, 36), (10, 37), (20, 32), (30, 31), (35, 28),
+     (40, 20), (43, 12), (48, 10), (51, 5), (48, 0), (42, -5),
+     (40, -15), (35, -25), (30, -30), (25, -35), (20, -35), (15, -30),
+     (12, -20), (10, -10), (8, 0), (5, 5), (0, 5), (-8, 5), (-15, 10),
+     (-17, 15), (-15, 25)],
+    [(35, 68), (45, 70), (60, 70), (75, 73), (90, 75), (110, 76),
+     (130, 72), (150, 70), (170, 67), (180, 65), (170, 60), (160, 55),
+     (150, 50), (140, 45), (135, 40), (130, 35), (125, 30), (120, 25),
+     (110, 20), (105, 10), (100, 8), (95, 15), (90, 20), (85, 20),
+     (80, 10), (75, 8), (70, 15), (65, 25), (60, 25), (55, 25),
+     (50, 28), (45, 30), (40, 35), (35, 36), (30, 36), (25, 36),
+     (30, 40), (35, 45), (40, 50), (45, 55), (40, 60)],
+    [(113, -22), (114, -30), (120, -35), (130, -32), (140, -38),
+     (150, -37), (153, -27), (150, -22), (145, -15), (142, -11),
+     (136, -12), (132, -12), (126, -14), (122, -17), (118, -20)],
+]
 
-img.save("entry.png", optimize=True)
-print("saved entry.png")
+MAP_X0, MAP_X1 = 6, 1018
+MAP_LAT_TOP, MAP_LAT_BOT = 75, -55
+
+
+def project(lon, lat, map_y0, map_h):
+    x = MAP_X0 + (lon + 180.0) / 360.0 * (MAP_X1 - MAP_X0)
+    y = map_y0 + (MAP_LAT_TOP - lat) / (MAP_LAT_TOP - MAP_LAT_BOT) * map_h
+    return x, y
+
+
+def section_header(d, y, text, color=INK):
+    d.text((12, y), text, font=font(13, bold=True), fill=color)
+    return y + 20
+
+
+def draw_dot(d, n, region, lon, lat, dx, dy, map_y0, map_h, r=7):
+    x, y = project(lon, lat, map_y0, map_h)
+    x += dx
+    y += dy
+    col = REGION_COLORS[region]
+    d.ellipse([x - r, y - r, x + r, y + r], fill=col, outline=(255, 255, 255), width=1)
+    fnt = font(7 if n < 10 else 6, bold=True)
+    label = str(n)
+    tw = fnt.getlength(label)
+    d.text((x - tw / 2, y - 5 if n < 10 else y - 4.5), label, font=fnt,
+           fill=(255, 255, 255))
+
+
+def main():
+    img = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(img)
+
+    # ---- Masthead -------------------------------------------------------
+    d.rectangle([0, 0, W, 56], fill=NAVY)
+    d.text((12, 8), "THE WORLD IN ONE IMAGE", font=font(27, bold=True),
+           fill=(255, 255, 255))
+    d.text((12, 38), "FRIDAY 4 DECEMBER 2026",
+           font=font(13, bold=True), fill=(255, 214, 64))
+    right = "50 STORIES  ·  7 REGIONS  ·  EVERY ONE FROM THIS FRIDAY"
+    d.text((W - 12 - font(12, bold=True).getlength(right), 20), right,
+           font=font(12, bold=True), fill=(255, 255, 255))
+
+    # ---- Sub-line -------------------------------------------------------
+    d.text((12, 61),
+           "Every story below happened, or was first reported, on Friday 4 December 2026.",
+           font=font(11), fill=MUTED)
+
+    # ---- Featured cards -------------------------------------------------
+    y = 80
+    card_w = (W - 24 - 8) // 2
+    card_h = 94
+    for i, story in enumerate(FEATURED):
+        row, col = divmod(i, 2)
+        x0 = 12 + col * (card_w + 8)
+        y0 = y + row * (card_h + 5)
+        colr = REGION_COLORS[story["region"]]
+        d.rectangle([x0, y0, x0 + card_w, y0 + card_h], fill=CARD,
+                    outline=LINE, width=1)
+        d.rectangle([x0, y0, x0 + 6, y0 + card_h], fill=colr)
+        d.ellipse([x0 + 16, y0 + 12, x0 + 38, y0 + 34], fill=colr)
+        num = str(story["n"])
+        nf = font(12, bold=True)
+        d.text((x0 + 27 - nf.getlength(num) / 2, y0 + 15), num, font=nf,
+               fill=(255, 255, 255))
+        tag = story["region"].upper()
+        tf = font(9, bold=True)
+        d.text((x0 + card_w - 8 - tf.getlength(tag), y0 + 10), tag,
+               font=tf, fill=colr)
+        hl = wrap(story["headline"], font(14, bold=True), card_w - 56)
+        hy = y0 + 8
+        for line in hl[:2]:
+            d.text((x0 + 46, hy), line, font=font(14, bold=True), fill=INK)
+            hy += 17
+        det = wrap(story["detail"], font(11), card_w - 26)
+        dy = y0 + 46
+        for line in det[:2]:
+            d.text((x0 + 14, dy), line, font=font(11), fill=(60, 60, 60))
+            dy += 14
+        src = "Source: " + story["source"]
+        sf = font(9)
+        d.text((x0 + card_w - 8 - sf.getlength(src), y0 + card_h - 15),
+               src, font=sf, fill=MUTED)
+
+    # ---- UTC timeline ---------------------------------------------------
+    y = section_header(d, 380, "THE DAY IN UTC")
+    line_y = y + 16
+    d.line([16, line_y, W - 16, line_y], fill=NAVY, width=2)
+    slot = (W - 32) / len(TIMELINE)
+    for i, (time, label) in enumerate(TIMELINE):
+        cx = 16 + slot * (i + 0.5)
+        d.ellipse([cx - 5, line_y - 5, cx + 5, line_y + 5], fill=NAVY,
+                  outline=(255, 255, 255), width=1)
+        tf = font(10, bold=True)
+        d.text((cx - tf.getlength(time) / 2, line_y - 16), time, font=tf,
+               fill=NAVY)
+        lines = wrap(label, font(9), slot - 8)
+        ly = line_y + 9
+        for line in lines[:3]:
+            lf = font(9)
+            d.text((cx - lf.getlength(line) / 2, ly), line, font=lf,
+                   fill=(60, 60, 60))
+            ly += 11
+
+    # ---- World map ------------------------------------------------------
+    y = section_header(d, 462, "WHERE IT HAPPENED - EVERY STORY NUMBERED")
+    map_y0, map_h = y, 122
+    d.rectangle([MAP_X0, map_y0, MAP_X1, map_y0 + map_h], fill=OCEAN,
+                outline=LINE, width=1)
+    for poly in CONTINENTS:
+        pts = [project(lon, lat, map_y0, map_h) for lon, lat in poly]
+        d.polygon(pts, fill=LAND, outline=LAND_EDGE)
+    for story in FEATURED:
+        draw_dot(d, story["n"], story["region"], story["lon"], story["lat"],
+                 story["off"][0], story["off"][1], map_y0, map_h)
+    for (n, region, _hl, _src, lon, lat, dx, dy) in LIST:
+        draw_dot(d, n, region, lon, lat, dx, dy, map_y0, map_h)
+    # legend
+    lx = 12
+    ly = map_y0 + map_h + 6
+    for region, colr in REGION_COLORS.items():
+        d.rectangle([lx, ly, lx + 9, ly + 9], fill=colr)
+        lf = font(9)
+        d.text((lx + 12, ly - 1), region, font=lf, fill=(60, 60, 60))
+        lx += 12 + lf.getlength(region) + 14
+
+    # ---- 44-story list --------------------------------------------------
+    y = section_header(d, 626, "ALSO ON FRIDAY - 44 MORE STORIES")
+    col_w = (W - 24 - 16) // 2
+    col_x = [12, 12 + col_w + 16]
+    # measure both columns, shrink font if the list would overflow.
+    # The measured height must match the drawn height exactly:
+    # each item takes len(lines) * row_h1 pixels, no extra gap.
+    budget = 950 - y
+    fsize = 11
+    while fsize >= 9:
+        lf = font(fsize)
+        row_h1 = fsize + 3
+        rows = []
+        for half in (LIST[:22], LIST[22:]):
+            col_rows = []
+            for (n, region, hl, src, _lon, _lat, _dx, _dy) in half:
+                full = "%d. %s - %s" % (n, hl, src)
+                lines = wrap(full, lf, col_w)
+                col_rows.append((n, region, lines))
+            rows.append(col_rows)
+        need = max(sum(len(r[2]) * row_h1 for r in col) for col in rows)
+        if need <= budget:
+            break
+        fsize -= 1
+    row_h1 = fsize + 3
+    for ci, col_rows in enumerate(rows):
+        cy = y
+        for (n, region, lines) in col_rows:
+            for li, line in enumerate(lines):
+                if li == 0:
+                    # number in region colour, rest in ink
+                    num = "%d. " % n
+                    nf = font(fsize, bold=True)
+                    d.text((col_x[ci], cy), num, font=nf,
+                           fill=REGION_COLORS[region])
+                    rest = line[len(num):]
+                    d.text((col_x[ci] + nf.getlength(num), cy), rest,
+                           font=font(fsize), fill=INK)
+                else:
+                    d.text((col_x[ci], cy), line, font=font(fsize), fill=INK)
+                cy += row_h1
+
+    # ---- DATE CHECK -----------------------------------------------------
+    y = 950
+    d.rectangle([12, y, W - 12, y + 56], fill=DATE_BG, outline=RED, width=1)
+    d.text((20, y + 5), "DATE CHECK - REAL NEWS, WRONG DAY (NOT INCLUDED)",
+           font=font(11, bold=True), fill=RED)
+    for i, item in enumerate(DATE_CHECK):
+        cx = 20 + (i % 2) * 500
+        cy = y + 24 + (i // 2) * 10
+        d.text((cx, cy), "x  " + item, font=font(10), fill=(120, 30, 30))
+
+    # ---- Footer ---------------------------------------------------------
+    foot = ("Sources checked 4 Dec 2026  ·  All 50 stories from Friday 4 December 2026  ·  "
+            "Built for make.fun")
+    ff = font(9)
+    d.text(((W - ff.getlength(foot)) / 2, 1011), foot, font=ff, fill=MUTED)
+
+    img.save(OUT, optimize=True)
+    print("saved %s %dx%d" % (OUT, W, H))
+
+
+if __name__ == "__main__":
+    main()
